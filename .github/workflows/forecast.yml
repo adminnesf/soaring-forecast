@@ -4,8 +4,8 @@ on:
   schedule:
     # Thursday through Saturday at 11:41, 17:41, and 23:41 UTC.
     - cron: "41 11,17,23 * * 4-6"
-    # Sunday at 11:41 and 17:41 UTC.
-    - cron: "41 11,17 * * 0"
+    # Sunday at 11:41 UTC.
+    - cron: "41 11 * * 0"
   workflow_dispatch: {}
 
 permissions: {}
