@@ -18,7 +18,7 @@ LEVELS = [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500]
 LEVEL_VARS = ["temperature", "relative_humidity", "wind_speed", "wind_direction",
               "geopotential_height"]
 SURFACE_VARS = ["temperature_2m", "dew_point_2m", "wind_speed_10m",
-                "wind_direction_10m", "wind_gusts_10m", "precipitation",
+                "wind_direction_10m", "wind_gusts_10m", "precipitation", "snowfall",
                 "cloud_cover", "cape", "shortwave_radiation"]
 
 
