@@ -23,7 +23,7 @@ def hourly(site,d,i):
     w=wstar_ms(sun,depth,t) if height is not None and depth>0 else (0 if height==0 else None)
     speed=p[0]['ws']; direction=p[0]['wd']
     cross={str(h):round(abs(speed/1.15078*math.sin(math.radians(direction-h))),1) for h in (35,99)} if speed is not None and direction is not None else {}
-    return dict(time=d['time'][i],lift_agl=height,lift_msl=None if height is None else round(height+site['ground_ft']),lcl_msl=None if cb is None else round(cb*FT_PER_M),wstar_kt=None if w is None else round(w*1.94384,2),wstar_fpm=None if w is None else round(w*196.85),wind_kt=None if speed is None else round(speed/1.15078,1),wind_dir=direction,crosswind=cross,rain_in=_val(d,'precipitation',i),cape=_val(d,'cape',i),profile=p)
+    return dict(time=d['time'][i],lift_agl=height,lift_msl=None if height is None else round(height+site['ground_ft']),lcl_msl=None if cb is None else round(cb*FT_PER_M),wstar_kt=None if w is None else round(w*1.94384,2),wstar_fpm=None if w is None else round(w*196.85),wind_kt=None if speed is None else round(speed/1.15078,1),wind_dir=direction,crosswind=cross,rain_in=_val(d,'precipitation',i),snowfall=_val(d,'snowfall',i),cape=_val(d,'cape',i),profile=p)
 
 def build(fetch=fetch_site, output=SITE_DIR, archive=True):
     site=load_sites("springfield.yaml")[0]; settings=load_settings(); data=fetch(site,settings['models'],7)
@@ -35,7 +35,7 @@ def build(fetch=fetch_site, output=SITE_DIR, archive=True):
     output.mkdir(parents=True,exist_ok=True)
     (output/'forecast.json').write_text(json.dumps(payload,allow_nan=False))
     (output/'index.html').write_text(PAGE, encoding='utf-8')
-    for portrait in ('business-ranger-studio.jpg', 'business-ranger-rain.jpg', 'business-ranger-wind.jpg'):
+    for portrait in ('business-ranger-studio.jpg', 'business-ranger-rain.jpg', 'business-ranger-wind.jpg', 'weather-ranger-snow.jpg'):
         source = ROOT / 'static' / portrait
         if source.is_file():
             copyfile(source, output / portrait)
@@ -161,7 +161,7 @@ function showPeak(id, rows, key, unit) {
 }
 
 const BLEND = 'blend';
-const forecastFields = ['lift_agl', 'lift_msl', 'lcl_msl', 'wstar_fpm', 'wind_kt', 'rain_in', 'cape'];
+const forecastFields = ['lift_agl', 'lift_msl', 'lcl_msl', 'wstar_fpm', 'wind_kt', 'rain_in', 'snowfall', 'cape'];
 
 function blendedRows(modelRows) {
   const hours = new Map();
@@ -493,15 +493,16 @@ function updateRangerBanner(blend) {
     row.time.slice(11, 16) >= '10:00' && row.time.slice(11, 16) <= '17:00');
   const windy = daylightRows.some(row => Number.isFinite(row.wind_kt) && row.wind_kt >= 20);
   const rainy = daylightRows.some(row => Number.isFinite(row.rain_in) && row.rain_in >= 0.05);
-  if (!windy && !rainy) return;
+  const snowy = daylightRows.some(row => Number.isFinite(row.snowfall) && row.snowfall > 0);
+  if (!snowy && !windy && !rainy) return;
 
   const portrait = byId('ranger-banner');
   const weatherPortrait = new Image();
   weatherPortrait.onload = () => {
     portrait.src = weatherPortrait.src;
-    portrait.alt = windy ? 'Weather Ranger being swept sideways by the wind' : 'Weather Ranger holding an umbrella in the rain';
+    portrait.alt = snowy ? 'Weather Ranger skiing through fresh snow' : windy ? 'Weather Ranger being swept sideways by the wind' : 'Weather Ranger holding an umbrella in the rain';
   };
-  weatherPortrait.src = windy ? 'business-ranger-wind.jpg' : 'business-ranger-rain.jpg';
+  weatherPortrait.src = snowy ? 'weather-ranger-snow.jpg' : windy ? 'business-ranger-wind.jpg' : 'business-ranger-rain.jpg';
 }
 
 function showWeekend(data, blend, dates) {
