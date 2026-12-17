@@ -3,6 +3,8 @@
 Open-Meteo is free and needs no key. It serves GFS, HRRR, ECMWF, GEM and
 more, including the pressure-level data a skew-T is drawn from.
 """
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import json
 import time
 import urllib.error
@@ -28,6 +30,23 @@ def _hourly_vars():
     return v
 
 
+class RateLimitError(RuntimeError):
+    """Open-Meteo asked us to reduce request frequency."""
+
+
+def _rate_limit_delay(header, attempt):
+    if not header:
+        return 60 * (attempt + 1)
+    try:
+        return max(1, int(header))
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(header)
+            return max(1, (retry_at - datetime.now(timezone.utc)).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            return 60 * (attempt + 1)
+
+
 def _get(params, tries=3):
     url = API + "?" + urllib.parse.urlencode(params, safe=",")
     last = None
@@ -38,6 +57,13 @@ def _get(params, tries=3):
                 return json.loads(r.read().decode())
         except urllib.error.HTTPError as e:
             body = e.read().decode(errors="replace")[:300]
+            if e.code == 429:
+                delay = _rate_limit_delay(e.headers.get("Retry-After"), attempt)
+                if attempt + 1 == tries or delay > 180:
+                    raise RateLimitError("Open-Meteo rate limit (HTTP 429); stopping requests") from e
+                print(f"Open-Meteo rate limit (HTTP 429); retrying in {delay:.0f}s", flush=True)
+                time.sleep(delay)
+                continue
             if e.code == 400:  # bad request - retrying won't help
                 raise RuntimeError(f"Open-Meteo 400: {body}") from e
             last = e
@@ -91,6 +117,8 @@ def fetch_site(site, models, forecast_days=7, past_days=0):
     try:
         data = _get({**base, "models": ",".join(models)})
         return _split_models(data, models)
+    except RateLimitError:
+        raise
     except RuntimeError as e:
         # One model may reject a variable; fall back to one model at a time.
         print(f"  {site['id']}: combined request failed ({e}); trying models one by one")
@@ -99,6 +127,11 @@ def fetch_site(site, models, forecast_days=7, past_days=0):
         try:
             data = _get({**base, "models": m})
             out.update(_split_models(data, [m]))
+        except RateLimitError:
+            if not out:
+                raise
+            print(f"  {site['id']}: rate-limited; keeping available models and stopping requests")
+            break
         except RuntimeError as e:
             print(f"  {site['id']}: {m} unavailable ({e})")
             if "400" in str(e):
